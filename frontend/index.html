@@ -188,35 +188,113 @@
             </div>
         </section>
 
+        
         <!-- TASKS -->
         <section class="section-block task-section" id="tasks">
+
             <div class="section-heading">
                 <div>
                     <div class="section-kicker">ONE STEP AT A TIME</div>
                     <h2>Your task list <span class="heading-sparkle">✦</span></h2>
                 </div>
-                <span class="task-label">TODAY'S FOCUS</span>
+                <span class="task-label">TASK MANAGEMENT</span>
             </div>
 
-            <form class="task-form" id="taskForm">
+            <!-- ADD TASK FORM -->
+            <form class="task-form day2-form" id="taskForm">
+
                 <input
                     type="text"
                     id="taskInput"
                     placeholder="What needs to get done?"
                     maxlength="100"
                     autocomplete="off"
+                    required
                 >
-                <button type="submit">+ Add task</button>
+
+                <select id="taskCategory" aria-label="Task category">
+                    <option value="Development">Development</option>
+                    <option value="Design">Design</option>
+                    <option value="Meeting">Meeting</option>
+                    <option value="Research">Research</option>
+                    <option value="Personal">Personal</option>
+                </select>
+
+                <select id="taskPriority" aria-label="Task priority">
+                    <option value="Low">Low priority</option>
+                    <option value="Medium" selected>Medium priority</option>
+                    <option value="High">High priority</option>
+                </select>
+
+                <input
+                    type="date"
+                    id="taskDueDate"
+                    aria-label="Task due date"
+                    required
+                >
+
+                <button type="submit" id="submitTaskButton">+ Add task</button>
+
             </form>
 
+            <!-- SEARCH AND FILTERS -->
+            <div class="task-toolbar">
+
+                <div class="task-search">
+                    <span>⌕</span>
+                    <input
+                        type="search"
+                        id="taskSearch"
+                        placeholder="Search your tasks..."
+                    >
+                </div>
+
+                <select id="statusFilter" aria-label="Filter by status">
+                    <option value="All">All statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Completed">Completed</option>
+                </select>
+
+                <select id="categoryFilter" aria-label="Filter by category">
+                    <option value="All">All categories</option>
+                    <option value="Development">Development</option>
+                    <option value="Design">Design</option>
+                    <option value="Meeting">Meeting</option>
+                    <option value="Research">Research</option>
+                    <option value="Personal">Personal</option>
+                </select>
+
+                <select id="sortFilter" aria-label="Sort tasks">
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                    <option value="dueDate">Due date</option>
+                    <option value="priority">Highest priority</option>
+                </select>
+
+            </div>
+
+            <!-- TASK SUMMARY -->
+            <div class="task-summary">
+                <span id="visibleTaskCount">0 tasks</span>
+                <button type="button" id="clearFiltersButton" class="clear-filter">
+                    Clear filters
+                </button>
+            </div>
+
+            <!-- TASK LIST -->
             <div class="task-list" id="taskList">
-                <div class="empty-state" id="emptyState">
+
+                <div class="empty-state">
                     <div class="empty-icon">✦</div>
                     <h3>Your space is waiting!</h3>
                     <p>Add your first task and start making progress.</p>
                 </div>
+
             </div>
+
         </section>
+
+        
 
         <footer class="footer">
             Made for big ideas and little wins. <span>✦</span>
