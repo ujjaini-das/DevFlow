@@ -14,7 +14,6 @@
 
 <div class="app-shell">
 
-    <!-- SIDEBAR -->
     <aside class="sidebar">
         <div class="brand">
             <div class="brand-icon">✦</div>
@@ -60,7 +59,6 @@
         </div>
     </aside>
 
-    <!-- MAIN CONTENT -->
     <main class="main-content">
 
         <header class="topbar">
@@ -91,7 +89,6 @@
             </div>
         </section>
 
-        <!-- STATS -->
         <section class="stats-grid">
             <article class="stat-card stat-purple">
                 <div class="stat-top">
@@ -121,75 +118,100 @@
             </article>
         </section>
 
-        <!-- PROJECTS -->
         <section class="section-block" id="projects">
+
             <div class="section-heading">
                 <div>
-                    <div class="section-kicker">WHAT YOU'RE BUILDING</div>
-                    <h2>Featured projects <span class="heading-sparkle">✦</span></h2>
+                    <div class="section-kicker">YOUR WORKSPACE</div>
+                    <h2>My projects ✦</h2>
                 </div>
-                <a href="#projects" class="text-link">View all →</a>
+
+                <button class="primary-button" id="openProjectModal" type="button">
+                    + New project
+                </button>
             </div>
 
-            <div class="projects-grid">
-                <article class="project-card project-lilac">
-                    <div class="project-card-top">
-                        <div class="project-emoji">🎨</div>
-                        <span class="project-status">IN PROGRESS</span>
-                    </div>
-                    <h3>Website Redesign</h3>
-                    <p>Give your digital presence a fresh new look.</p>
-                    <div class="progress-info">
-                        <span>Progress</span>
-                        <strong>70%</strong>
-                    </div>
-                    <div class="progress-track"><div class="progress-fill fill-purple"></div></div>
-                    <div class="project-footer">
-                        <span>◷ Design sprint</span>
-                        <span class="mini-avatars"><i>A</i><i>B</i><i>+</i></span>
-                    </div>
-                </article>
-
-                <article class="project-card project-peach">
-                    <div class="project-card-top">
-                        <div class="project-emoji">💡</div>
-                        <span class="project-status status-orange">PLANNING</span>
-                    </div>
-                    <h3>New Product Idea</h3>
-                    <p>Turn a spark of inspiration into something real.</p>
-                    <div class="progress-info">
-                        <span>Progress</span>
-                        <strong>35%</strong>
-                    </div>
-                    <div class="progress-track"><div class="progress-fill fill-orange"></div></div>
-                    <div class="project-footer">
-                        <span>◷ Brainstorming</span>
-                        <span class="mini-avatars"><i>C</i><i>D</i></span>
-                    </div>
-                </article>
-
-                <article class="project-card project-mint">
-                    <div class="project-card-top">
-                        <div class="project-emoji">📱</div>
-                        <span class="project-status status-green">ACTIVE</span>
-                    </div>
-                    <h3>Mobile Experience</h3>
-                    <p>Make every tap feel effortless and intuitive.</p>
-                    <div class="progress-info">
-                        <span>Progress</span>
-                        <strong>55%</strong>
-                    </div>
-                    <div class="progress-track"><div class="progress-fill fill-green"></div></div>
-                    <div class="project-footer">
-                        <span>◷ Development</span>
-                        <span class="mini-avatars"><i>E</i><i>F</i><i>+</i></span>
-                    </div>
-                </article>
+            <div class="projects-grid" id="projectsGrid">
             </div>
+
         </section>
 
-        
-        <!-- TASKS -->
+        <section class="section-block task-section" id="projectTaskSection">
+
+            <div class="section-heading">
+                <div>
+                    <div class="section-kicker">PROJECT WORKSPACE</div>
+                    <h2 id="selectedProjectName">Select a project</h2>
+                    <p id="selectedProjectDescription"></p>
+                </div>
+
+                <button class="text-link" id="showAllTasks" type="button">
+                    Show all tasks
+                </button>
+            </div>
+
+            <div id="projectTaskMessage">
+                <p>Select a project card to see its tasks.</p>
+            </div>
+
+        </section>
+
+        <div class="project-modal-overlay" id="projectModal">
+
+            <div class="project-modal">
+
+                <div class="modal-heading">
+                    <div>
+                        <div class="section-kicker">NEW WORKSPACE</div>
+                        <h2>Create a project</h2>
+                    </div>
+
+                    <button type="button" id="closeProjectModal" class="modal-close">
+                        &times;
+                    </button>
+                </div>
+
+                <form id="projectForm">
+
+                    <label for="projectName">Project name</label>
+
+                    <input
+                        type="text"
+                        id="projectName"
+                        placeholder="e.g. DevFlow Website"
+                        maxlength="60"
+                        required
+                    >
+
+                    <label for="projectDescription">Description</label>
+
+                    <textarea
+                        id="projectDescription"
+                        placeholder="What is this project about?"
+                        maxlength="200"
+                        rows="3"
+                    ></textarea>
+
+                    <label for="projectColor">Choose a project color</label>
+
+                    <select id="projectColor">
+                        <option value="lilac">Lavender</option>
+                        <option value="peach">Peach</option>
+                        <option value="mint">Mint</option>
+                        <option value="blue">Blue</option>
+                        <option value="pink">Pink</option>
+                    </select>
+
+                    <button type="submit" class="primary-button modal-submit">
+                        Create project
+                    </button>
+
+                </form>
+
+            </div>
+
+        </div>
+
         <section class="section-block task-section" id="tasks">
 
             <div class="section-heading">
@@ -200,7 +222,6 @@
                 <span class="task-label">TASK MANAGEMENT</span>
             </div>
 
-            <!-- ADD TASK FORM -->
             <form class="task-form day2-form" id="taskForm">
 
                 <input
@@ -233,11 +254,14 @@
                     required
                 >
 
+                <select id="taskProject" aria-label="Choose project" required>
+                    <option value="">Select project</option>
+                </select>
+
                 <button type="submit" id="submitTaskButton">+ Add task</button>
 
             </form>
 
-            <!-- SEARCH AND FILTERS -->
             <div class="task-toolbar">
 
                 <div class="task-search">
@@ -273,7 +297,6 @@
 
             </div>
 
-            <!-- TASK SUMMARY -->
             <div class="task-summary">
                 <span id="visibleTaskCount">0 tasks</span>
                 <button type="button" id="clearFiltersButton" class="clear-filter">
@@ -281,7 +304,6 @@
                 </button>
             </div>
 
-            <!-- TASK LIST -->
             <div class="task-list" id="taskList">
 
                 <div class="empty-state">
@@ -293,8 +315,6 @@
             </div>
 
         </section>
-
-        
 
         <footer class="footer">
             Made for big ideas and little wins. <span>✦</span>
