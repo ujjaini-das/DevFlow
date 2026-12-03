@@ -1,60 +1,26 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Sidebar from "./components/Sidebar.jsx";
 import StatCard from "./components/StatCard.jsx";
 import ProjectCard from "./components/ProjectCard.jsx";
 
-function App() {
-    const [projects, setProjects] = useState([
-        {
-            id: 1,
-            name: "DevFlow",
-            description: "Our project management platform.",
-            color: "lilac"
-        },
-        {
-            id: 2,
-            name: "Portfolio Website",
-            description: "Personal developer portfolio.",
-            color: "blue"
-        },
-        {
-            id: 3,
-            name: "AI Assistant",
-            description: "An intelligent productivity assistant.",
-            color: "pink"
-        }
-    ]);
+import {
+    getProjects,
+    createProject,
+    deleteProject,
+    getTasks,
+    createTask,
+    updateTask,
+    deleteTask
+} from "./services/api.js";
 
-    const [tasks, setTasks] = useState([
-        {
-            id: 101,
-            name: "Build dashboard UI",
-            category: "Development",
-            priority: "High",
-            dueDate: "2026-12-10",
-            projectId: 1,
-            completed: true
-        },
-        {
-            id: 102,
-            name: "Create project cards",
-            category: "Design",
-            priority: "Medium",
-            dueDate: "2026-12-12",
-            projectId: 1,
-            completed: false
-        },
-        {
-            id: 103,
-            name: "Design portfolio homepage",
-            category: "Design",
-            priority: "High",
-            dueDate: "2026-12-15",
-            projectId: 2,
-            completed: false
-        }
-    ]);
+function App() {
+    const [projects, setProjects] = useState([]);
+    const [tasks, setTasks] = useState([]);
+
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [saving, setSaving] = useState(false);
 
     const [showProjectModal, setShowProjectModal] = useState(false);
     const [showTaskForm, setShowTaskForm] = useState(false);
@@ -67,7 +33,7 @@ function App() {
     const [taskCategory, setTaskCategory] = useState("Development");
     const [taskPriority, setTaskPriority] = useState("Medium");
     const [taskDueDate, setTaskDueDate] = useState("");
-    const [taskProject, setTaskProject] = useState("1");
+    const [taskProject, setTaskProject] = useState("");
 
     const [editingTaskId, setEditingTaskId] = useState(null);
 
@@ -78,6 +44,47 @@ function App() {
     const [sortFilter, setSortFilter] = useState("newest");
     const [selectedProject, setSelectedProject] = useState("all");
 
+    useEffect(function() {
+        loadDashboard();
+    }, []);
+
+    async function loadDashboard() {
+        try {
+            setLoading(true);
+            setError("");
+
+            const results = await Promise.all([
+                getProjects(),
+                getTasks()
+            ]);
+
+            const projectData = results[0].projects.map(function(project) {
+                return {
+                    ...project,
+                    id: project._id
+                };
+            });
+
+            const taskData = results[1].tasks.map(function(task) {
+                return {
+                    ...task,
+                    id: task._id,
+                    projectId: task.projectId?._id || task.projectId,
+                    dueDate: task.dueDate
+                        ? new Date(task.dueDate).toISOString().split("T")[0]
+                        : ""
+                };
+            });
+
+            setProjects(projectData);
+            setTasks(taskData);
+        } catch (error) {
+            setError(error.message || "Unable to load dashboard data.");
+        } finally {
+            setLoading(false);
+        }
+    }
+
     const totalTasks = tasks.length;
 
     const completedTasks = tasks.filter(function(task) {
@@ -85,7 +92,6 @@ function App() {
     }).length;
 
     const pendingTasks = totalTasks - completedTasks;
-
 
     const filteredTasks = tasks
         .filter(function(task) {
@@ -120,11 +126,11 @@ function App() {
         })
         .sort(function(a, b) {
             if (sortFilter === "newest") {
-                return b.id - a.id;
+                return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
             }
 
             if (sortFilter === "oldest") {
-                return a.id - b.id;
+                return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
             }
 
             if (sortFilter === "dueDate") {
@@ -146,13 +152,14 @@ function App() {
             return 0;
         });
 
-    function handleCreateProject(event) {
+    async function handleCreateProject(event) {
         event.preventDefault();
 
         const name = projectName.trim();
+        const description = projectDescription.trim();
 
-        if (!name) {
-            alert("Please enter a project name.");
+        if (!name || !description) {
+            alert("Please enter a project name and description.");
             return;
         }
 
@@ -165,24 +172,36 @@ function App() {
             return;
         }
 
-        const newProject = {
-            id: Date.now(),
-            name: name,
-            description: projectDescription.trim(),
-            color: projectColor
-        };
+        try {
+            setSaving(true);
 
-        setProjects(function(previousProjects) {
-            return [...previousProjects, newProject];
-        });
+            const response = await createProject({
+                name: name,
+                description: description,
+                color: projectColor
+            });
 
-        setProjectName("");
-        setProjectDescription("");
-        setProjectColor("lilac");
-        setShowProjectModal(false);
+            const newProject = {
+                ...response.project,
+                id: response.project._id
+            };
+
+            setProjects(function(previousProjects) {
+                return [...previousProjects, newProject];
+            });
+
+            setProjectName("");
+            setProjectDescription("");
+            setProjectColor("lilac");
+            setShowProjectModal(false);
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            setSaving(false);
+        }
     }
 
-    function handleDeleteProject(id) {
+    async function handleDeleteProject(id) {
         const confirmed = window.confirm(
             "Delete this project and all its tasks?"
         );
@@ -191,26 +210,36 @@ function App() {
             return;
         }
 
-        setProjects(function(previousProjects) {
-            return previousProjects.filter(function(project) {
-                return project.id !== id;
-            });
-        });
+        try {
+            setSaving(true);
 
-        setTasks(function(previousTasks) {
-            return previousTasks.filter(function(task) {
-                return task.projectId !== id;
-            });
-        });
+            await deleteProject(id);
 
-        if (editingTaskId !== null) {
-            const editingTask = tasks.find(function(task) {
-                return task.id === editingTaskId;
+            setProjects(function(previousProjects) {
+                return previousProjects.filter(function(project) {
+                    return project.id !== id;
+                });
             });
 
-            if (editingTask && editingTask.projectId === id) {
-                resetTaskForm();
+            setTasks(function(previousTasks) {
+                return previousTasks.filter(function(task) {
+                    return task.projectId !== id;
+                });
+            });
+
+            if (editingTaskId !== null) {
+                const editingTask = tasks.find(function(task) {
+                    return task.id === editingTaskId;
+                });
+
+                if (editingTask && editingTask.projectId === id) {
+                    resetTaskForm();
+                }
             }
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            setSaving(false);
         }
     }
 
@@ -224,13 +253,13 @@ function App() {
         setShowTaskForm(false);
     }
 
-    function handleTaskSubmit(event) {
+    async function handleTaskSubmit(event) {
         event.preventDefault();
 
         const name = taskName.trim();
-        const projectId = Number(taskProject);
+        const projectId = taskProject;
 
-        if (!name || !taskDueDate || !taskProject) {
+        if (!name || !taskDueDate || !projectId) {
             alert("Please fill in all task fields.");
             return;
         }
@@ -248,7 +277,7 @@ function App() {
         }
 
         const projectExists = projects.some(function(project) {
-            return project.id === projectId;
+            return String(project.id) === String(projectId);
         });
 
         if (!projectExists) {
@@ -256,40 +285,64 @@ function App() {
             return;
         }
 
-        if (editingTaskId !== null) {
-            setTasks(function(previousTasks) {
-                return previousTasks.map(function(task) {
-                    if (task.id === editingTaskId) {
-                        return {
-                            ...task,
-                            name: name,
-                            category: taskCategory,
-                            priority: taskPriority,
-                            dueDate: taskDueDate,
-                            projectId: projectId
-                        };
-                    }
+        const taskData = {
+            name: name,
+            category: taskCategory,
+            priority: taskPriority,
+            dueDate: taskDueDate,
+            projectId: projectId,
+            completed: editingTaskId !== null
+                ? tasks.find(function(task) {
+                    return task.id === editingTaskId;
+                }).completed
+                : false
+        };
 
-                    return task;
+        try {
+            setSaving(true);
+
+            if (editingTaskId !== null) {
+                const response = await updateTask(editingTaskId, taskData);
+
+                const updatedTask = {
+                    ...response.task,
+                    id: response.task._id,
+                    projectId: response.task.projectId?._id || response.task.projectId,
+                    dueDate: new Date(response.task.dueDate)
+                        .toISOString()
+                        .split("T")[0]
+                };
+
+                setTasks(function(previousTasks) {
+                    return previousTasks.map(function(task) {
+                        return task.id === editingTaskId
+                            ? updatedTask
+                            : task;
+                    });
                 });
-            });
-        } else {
-            const newTask = {
-                id: Date.now(),
-                name: name,
-                category: taskCategory,
-                priority: taskPriority,
-                dueDate: taskDueDate,
-                projectId: projectId,
-                completed: false
-            };
+            } else {
+                const response = await createTask(taskData);
 
-            setTasks(function(previousTasks) {
-                return [...previousTasks, newTask];
-            });
+                const newTask = {
+                    ...response.task,
+                    id: response.task._id,
+                    projectId: response.task.projectId?._id || response.task.projectId,
+                    dueDate: new Date(response.task.dueDate)
+                        .toISOString()
+                        .split("T")[0]
+                };
+
+                setTasks(function(previousTasks) {
+                    return [...previousTasks, newTask];
+                });
+            }
+
+            resetTaskForm();
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            setSaving(false);
         }
-
-        resetTaskForm();
     }
 
     function handleEditTask(task) {
@@ -306,52 +359,94 @@ function App() {
         });
     }
 
-    function handleDeleteTask(id) {
+    async function handleDeleteTask(id) {
         const confirmed = window.confirm("Delete this task?");
 
         if (!confirmed) {
             return;
         }
 
-        setTasks(function(previousTasks) {
-            return previousTasks.filter(function(task) {
-                return task.id !== id;
-            });
-        });
+        try {
+            setSaving(true);
 
-        if (editingTaskId === id) {
-            resetTaskForm();
+            await deleteTask(id);
+
+            setTasks(function(previousTasks) {
+                return previousTasks.filter(function(task) {
+                    return task.id !== id;
+                });
+            });
+
+            if (editingTaskId === id) {
+                resetTaskForm();
+            }
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            setSaving(false);
         }
     }
 
-    function handleToggleTask(id) {
-        setTasks(function(previousTasks) {
-            return previousTasks.map(function(task) {
-                if (task.id === id) {
-                    return {
-                        ...task,
-                        completed: !task.completed
-                    };
-                }
-
-                return task;
-            });
+    async function handleToggleTask(id) {
+        const task = tasks.find(function(item) {
+            return item.id === id;
         });
+
+        if (!task) {
+            return;
+        }
+
+        try {
+            const updatedData = {
+                name: task.name,
+                category: task.category,
+                priority: task.priority,
+                dueDate: task.dueDate,
+                projectId: task.projectId,
+                completed: !task.completed
+            };
+
+            const response = await updateTask(id, updatedData);
+
+            const updatedTask = {
+                ...response.task,
+                id: response.task._id,
+                projectId: response.task.projectId?._id || response.task.projectId,
+                dueDate: new Date(response.task.dueDate)
+                    .toISOString()
+                    .split("T")[0]
+            };
+
+            setTasks(function(previousTasks) {
+                return previousTasks.map(function(item) {
+                    return item.id === id ? updatedTask : item;
+                });
+            });
+        } catch (error) {
+            alert(error.message);
+        }
     }
 
     function getProjectTaskCount(projectId) {
         return tasks.filter(function(task) {
-            return task.projectId === projectId;
+            return String(task.projectId) === String(projectId);
         }).length;
     }
 
     function getProjectCompletedCount(projectId) {
         return tasks.filter(function(task) {
-            return task.projectId === projectId && task.completed;
+            return (
+                String(task.projectId) === String(projectId) &&
+                task.completed
+            );
         }).length;
     }
 
     function formatDate(dateString) {
+        if (!dateString) {
+            return "No due date";
+        }
+
         return new Date(dateString + "T00:00:00").toLocaleDateString(
             "en-IN",
             {
@@ -359,6 +454,20 @@ function App() {
                 month: "short",
                 year: "numeric"
             }
+        );
+    }
+
+    if (loading) {
+        return (
+            <div className="app-layout">
+                <Sidebar />
+                <main className="main-content">
+                    <div className="no-projects">
+                        <h3>Loading DevFlow...</h3>
+                        <p>Connecting to your workspace.</p>
+                    </div>
+                </main>
+            </div>
         );
     }
 
@@ -385,6 +494,19 @@ function App() {
 
                     <div className="welcome-decoration">✦</div>
                 </section>
+
+                {error && (
+                    <div className="no-projects">
+                        <h3>Unable to load your workspace</h3>
+                        <p>{error}</p>
+                        <button
+                            className="create-button"
+                            onClick={loadDashboard}
+                        >
+                            Try Again
+                        </button>
+                    </div>
+                )}
 
                 <section className="stats-grid">
                     <StatCard
@@ -447,6 +569,7 @@ function App() {
 
                                     <button
                                         className="remove-project-button"
+                                        disabled={saving}
                                         onClick={function() {
                                             handleDeleteProject(project.id);
                                         }}
@@ -582,8 +705,16 @@ function App() {
                                     Cancel
                                 </button>
 
-                                <button type="submit" className="create-button">
-                                    {editingTaskId !== null ? "Save Changes" : "Add Task"}
+                                <button
+                                    type="submit"
+                                    className="create-button"
+                                    disabled={saving}
+                                >
+                                    {saving
+                                        ? "Saving..."
+                                        : editingTaskId !== null
+                                            ? "Save Changes"
+                                            : "Add Task"}
                                 </button>
                             </div>
                         </form>
@@ -696,7 +827,7 @@ function App() {
                         ) : (
                             filteredTasks.map(function(task) {
                                 const project = projects.find(function(item) {
-                                    return item.id === task.projectId;
+                                    return String(item.id) === String(task.projectId);
                                 });
 
                                 return (
@@ -833,8 +964,12 @@ function App() {
                                     Cancel
                                 </button>
 
-                                <button type="submit" className="create-button">
-                                    Create Project
+                                <button
+                                    type="submit"
+                                    className="create-button"
+                                    disabled={saving}
+                                >
+                                    {saving ? "Creating..." : "Create Project"}
                                 </button>
                             </div>
                         </form>
