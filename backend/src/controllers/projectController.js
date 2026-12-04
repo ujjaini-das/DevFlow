@@ -2,18 +2,15 @@ const Project = require("../models/Project");
 const Task = require("../models/Task");
 const mongoose = require("mongoose");
 
-const getAllProjects = async function(req, res) {
+const getProjects = async function(req, res) {
     try {
-        const projects = await Project.find().sort({ createdAt: -1 });
+        const projects = await Project.find({
+            userId: req.user._id
+        }).sort({ createdAt: -1 });
 
-        res.status(200).json({
-            success: true,
-            count: projects.length,
-            projects: projects
-        });
+        res.status(200).json(projects);
     } catch (error) {
         res.status(500).json({
-            success: false,
             message: error.message
         });
     }
@@ -21,29 +18,28 @@ const getAllProjects = async function(req, res) {
 
 const getProjectById = async function(req, res) {
     try {
-        if (!mongoose.isValidObjectId(req.params.id)) {
+        const { id } = req.params;
+
+        if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
-                success: false,
                 message: "Invalid project ID"
             });
         }
 
-        const project = await Project.findById(req.params.id);
+        const project = await Project.findOne({
+            _id: id,
+            userId: req.user._id
+        });
 
         if (!project) {
             return res.status(404).json({
-                success: false,
                 message: "Project not found"
             });
         }
 
-        res.status(200).json({
-            success: true,
-            project: project
-        });
+        res.status(200).json(project);
     } catch (error) {
         res.status(500).json({
-            success: false,
             message: error.message
         });
     }
@@ -53,31 +49,36 @@ const createProject = async function(req, res) {
     try {
         const { name, description, color } = req.body;
 
+        if (!name || !description) {
+            return res.status(400).json({
+                message: "Name and description are required"
+            });
+        }
+
         const existingProject = await Project.findOne({
-            name: { $regex: new RegExp("^" + name.trim() + "$", "i") }
+            userId: req.user._id,
+            name: {
+                $regex: "^" + name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$",
+                $options: "i"
+            }
         });
 
         if (existingProject) {
             return res.status(409).json({
-                success: false,
-                message: "A project with this name already exists"
+                message: "Project already exists"
             });
         }
 
         const project = await Project.create({
             name,
             description,
-            color
+            color,
+            userId: req.user._id
         });
 
-        res.status(201).json({
-            success: true,
-            message: "Project created successfully",
-            project: project
-        });
+        res.status(201).json(project);
     } catch (error) {
-        res.status(400).json({
-            success: false,
+        res.status(500).json({
             message: error.message
         });
     }
@@ -85,55 +86,59 @@ const createProject = async function(req, res) {
 
 const updateProject = async function(req, res) {
     try {
-        if (!mongoose.isValidObjectId(req.params.id)) {
+        const { id } = req.params;
+        const { name, description, color } = req.body;
+
+        if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
-                success: false,
                 message: "Invalid project ID"
             });
         }
 
-        const { name, description, color } = req.body;
-
-        const existingProject = await Project.findOne({
-            name: { $regex: new RegExp("^" + name.trim() + "$", "i") },
-            _id: { $ne: req.params.id }
+        const project = await Project.findOne({
+            _id: id,
+            userId: req.user._id
         });
-
-        if (existingProject) {
-            return res.status(409).json({
-                success: false,
-                message: "Another project already uses this name"
-            });
-        }
-
-        const project = await Project.findByIdAndUpdate(
-            req.params.id,
-            {
-                name,
-                description,
-                color
-            },
-            {
-                new: true,
-                runValidators: true
-            }
-        );
 
         if (!project) {
             return res.status(404).json({
-                success: false,
                 message: "Project not found"
             });
         }
 
-        res.status(200).json({
-            success: true,
-            message: "Project updated successfully",
-            project: project
+        if (!name || !description) {
+            return res.status(400).json({
+                message: "Name and description are required"
+            });
+        }
+
+        const existingProject = await Project.findOne({
+            _id: { $ne: id },
+            userId: req.user._id,
+            name: {
+                $regex: "^" + name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$",
+                $options: "i"
+            }
         });
+
+        if (existingProject) {
+            return res.status(409).json({
+                message: "Project name already exists"
+            });
+        }
+
+        project.name = name;
+        project.description = description;
+
+        if (color) {
+            project.color = color;
+        }
+
+        await project.save();
+
+        res.status(200).json(project);
     } catch (error) {
-        res.status(400).json({
-            success: false,
+        res.status(500).json({
             message: error.message
         });
     }
@@ -141,41 +146,42 @@ const updateProject = async function(req, res) {
 
 const deleteProject = async function(req, res) {
     try {
-        if (!mongoose.isValidObjectId(req.params.id)) {
+        const { id } = req.params;
+
+        if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
-                success: false,
                 message: "Invalid project ID"
             });
         }
 
-        const project = await Project.findByIdAndDelete(req.params.id);
+        const project = await Project.findOneAndDelete({
+            _id: id,
+            userId: req.user._id
+        });
 
         if (!project) {
             return res.status(404).json({
-                success: false,
                 message: "Project not found"
             });
         }
 
         await Task.deleteMany({
-            projectId: project._id
+            projectId: project._id,
+            userId: req.user._id
         });
 
         res.status(200).json({
-            success: true,
-            message: "Project and its related tasks deleted successfully",
-            project: project
+            message: "Project and its tasks deleted successfully"
         });
     } catch (error) {
         res.status(500).json({
-            success: false,
             message: error.message
         });
     }
 };
 
 module.exports = {
-    getAllProjects,
+    getProjects,
     getProjectById,
     createProject,
     updateProject,

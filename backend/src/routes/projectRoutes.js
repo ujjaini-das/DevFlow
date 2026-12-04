@@ -1,15 +1,19 @@
 const express = require("express");
 const router = express.Router();
 
+const { protect } = require("../middleware/authMiddleware");
+
 const {
-    getAllProjects,
+    getProjects,
     getProjectById,
     createProject,
     updateProject,
     deleteProject
 } = require("../controllers/projectController");
 
-router.get("/", getAllProjects);
+router.use(protect);
+
+router.get("/", getProjects);
 router.get("/:id", getProjectById);
 router.post("/", createProject);
 router.put("/:id", updateProject);

@@ -3,10 +3,13 @@ import { useEffect, useState } from "react";
 import Sidebar from "./components/Sidebar.jsx";
 import StatCard from "./components/StatCard.jsx";
 import ProjectCard from "./components/ProjectCard.jsx";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
 
 import {
     getProjects,
     createProject,
+    updateProject,
     deleteProject,
     getTasks,
     createTask,
@@ -23,6 +26,7 @@ function App() {
     const [saving, setSaving] = useState(false);
 
     const [showProjectModal, setShowProjectModal] = useState(false);
+    const [editingProjectId, setEditingProjectId] = useState(null);
     const [showTaskForm, setShowTaskForm] = useState(false);
 
     const [projectName, setProjectName] = useState("");
@@ -44,9 +48,28 @@ function App() {
     const [sortFilter, setSortFilter] = useState("newest");
     const [selectedProject, setSelectedProject] = useState("all");
 
+    const [isAuthenticated, setIsAuthenticated] = useState(
+        Boolean(localStorage.getItem("token"))
+    );
+
+    const [authPage, setAuthPage] = useState("login");
+
+    const [currentUser, setCurrentUser] = useState(() => {
+        try {
+            const savedUser = localStorage.getItem("user");
+            return savedUser ? JSON.parse(savedUser) : null;
+        } catch {
+            localStorage.removeItem("user");
+            localStorage.removeItem("token");
+            return null;
+        }
+    });
+
     useEffect(function() {
-        loadDashboard();
-    }, []);
+        if (isAuthenticated) {
+            loadDashboard();
+        }
+    }, [isAuthenticated]);
 
     async function loadDashboard() {
         try {
@@ -58,14 +81,22 @@ function App() {
                 getTasks()
             ]);
 
-            const projectData = results[0].projects.map(function(project) {
+            const projectsResponse = Array.isArray(results[0])
+                ? results[0]
+                : results[0].projects || [];
+
+            const tasksResponse = Array.isArray(results[1])
+                ? results[1]
+                : results[1].tasks || [];
+
+            const projectData = projectsResponse.map(function(project) {
                 return {
                     ...project,
-                    id: project._id
+                    id: project._id || project.id
                 };
             });
 
-            const taskData = results[1].tasks.map(function(task) {
+            const taskData = tasksResponse.map(function(task) {
                 return {
                     ...task,
                     id: task._id,
@@ -152,7 +183,23 @@ function App() {
             return 0;
         });
 
-    async function handleCreateProject(event) {
+    function resetProjectForm() {
+        setProjectName("");
+        setProjectDescription("");
+        setProjectColor("lilac");
+        setEditingProjectId(null);
+        setShowProjectModal(false);
+    }
+
+    function handleEditProject(project) {
+        setEditingProjectId(project.id);
+        setProjectName(project.name);
+        setProjectDescription(project.description);
+        setProjectColor(project.color || "lilac");
+        setShowProjectModal(true);
+    }
+
+    async function handleProjectSubmit(event) {
         event.preventDefault();
 
         const name = projectName.trim();
@@ -164,7 +211,10 @@ function App() {
         }
 
         const duplicate = projects.some(function(project) {
-            return project.name.toLowerCase() === name.toLowerCase();
+            return (
+                project.name.toLowerCase() === name.toLowerCase() &&
+                String(project.id) !== String(editingProjectId)
+            );
         });
 
         if (duplicate) {
@@ -175,25 +225,47 @@ function App() {
         try {
             setSaving(true);
 
-            const response = await createProject({
-                name: name,
-                description: description,
-                color: projectColor
-            });
+            if (editingProjectId !== null) {
+                const response = await updateProject(editingProjectId, {
+                    name: name,
+                    description: description,
+                    color: projectColor
+                });
 
-            const newProject = {
-                ...response.project,
-                id: response.project._id
-            };
+                const savedProject = response.project || response;
 
-            setProjects(function(previousProjects) {
-                return [...previousProjects, newProject];
-            });
+                const updatedProject = {
+                    ...savedProject,
+                    id: savedProject._id || savedProject.id || editingProjectId
+                };
 
-            setProjectName("");
-            setProjectDescription("");
-            setProjectColor("lilac");
-            setShowProjectModal(false);
+                setProjects(function(previousProjects) {
+                    return previousProjects.map(function(project) {
+                        return String(project.id) === String(editingProjectId)
+                            ? updatedProject
+                            : project;
+                    });
+                });
+            } else {
+                const response = await createProject({
+                    name: name,
+                    description: description,
+                    color: projectColor
+                });
+
+                const createdProject = response.project || response;
+
+                const newProject = {
+                    ...createdProject,
+                    id: createdProject._id || createdProject.id
+                };
+
+                setProjects(function(previousProjects) {
+                    return [...previousProjects, newProject];
+                });
+            }
+
+            resetProjectForm();
         } catch (error) {
             alert(error.message);
         } finally {
@@ -304,13 +376,15 @@ function App() {
             if (editingTaskId !== null) {
                 const response = await updateTask(editingTaskId, taskData);
 
+                const savedTask = response.task || response;
+
                 const updatedTask = {
-                    ...response.task,
-                    id: response.task._id,
-                    projectId: response.task.projectId?._id || response.task.projectId,
-                    dueDate: new Date(response.task.dueDate)
-                        .toISOString()
-                        .split("T")[0]
+                    ...savedTask,
+                    id: savedTask._id || savedTask.id,
+                    projectId: savedTask.projectId?._id || savedTask.projectId,
+                    dueDate: savedTask.dueDate
+                        ? new Date(savedTask.dueDate).toISOString().split("T")[0]
+                        : ""
                 };
 
                 setTasks(function(previousTasks) {
@@ -323,13 +397,15 @@ function App() {
             } else {
                 const response = await createTask(taskData);
 
+                const savedTask = response.task || response;
+
                 const newTask = {
-                    ...response.task,
-                    id: response.task._id,
-                    projectId: response.task.projectId?._id || response.task.projectId,
-                    dueDate: new Date(response.task.dueDate)
-                        .toISOString()
-                        .split("T")[0]
+                    ...savedTask,
+                    id: savedTask._id || savedTask.id,
+                    projectId: savedTask.projectId?._id || savedTask.projectId,
+                    dueDate: savedTask.dueDate
+                        ? new Date(savedTask.dueDate).toISOString().split("T")[0]
+                        : ""
                 };
 
                 setTasks(function(previousTasks) {
@@ -408,13 +484,15 @@ function App() {
 
             const response = await updateTask(id, updatedData);
 
+            const savedTask = response.task || response;
+
             const updatedTask = {
-                ...response.task,
-                id: response.task._id,
-                projectId: response.task.projectId?._id || response.task.projectId,
-                dueDate: new Date(response.task.dueDate)
-                    .toISOString()
-                    .split("T")[0]
+                ...savedTask,
+                id: savedTask._id || savedTask.id,
+                projectId: savedTask.projectId?._id || savedTask.projectId,
+                dueDate: savedTask.dueDate
+                    ? new Date(savedTask.dueDate).toISOString().split("T")[0]
+                    : ""
             };
 
             setTasks(function(previousTasks) {
@@ -433,27 +511,71 @@ function App() {
         }).length;
     }
 
-    function getProjectCompletedCount(projectId) {
-        return tasks.filter(function(task) {
-            return (
-                String(task.projectId) === String(projectId) &&
-                task.completed
-            );
-        }).length;
+    function handleLogin(data) {
+        localStorage.setItem("token", data.token);
+        localStorage.setItem("user", JSON.stringify(data.user));
+
+        setCurrentUser(data.user);
+        setError("");
+        setLoading(true);
+        setIsAuthenticated(true);
     }
 
-    function formatDate(dateString) {
-        if (!dateString) {
-            return "No due date";
+    function handleLogout() {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+
+        setCurrentUser(null);
+        setIsAuthenticated(false);
+        setProjects([]);
+        setTasks([]);
+        setLoading(false);
+        setError("");
+        setAuthPage("login");
+    }
+
+            function getProjectCompletedCount(projectId) {
+                return tasks.filter(function(task) {
+                    return (
+                        String(task.projectId) === String(projectId) &&
+                        task.completed
+                    );
+                }).length;
+            }
+
+            function formatDate(dateString) {
+                if (!dateString) {
+                    return "No due date";
+                }
+
+                return new Date(dateString + "T00:00:00").toLocaleDateString(
+                    "en-IN",
+                    {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric"
+                    }
+                );
+            }
+
+    if (!isAuthenticated) {
+        if (authPage === "register") {
+            return (
+                <Register
+                    onSwitch={function() {
+                        setAuthPage("login");
+                    }}
+                />
+            );
         }
 
-        return new Date(dateString + "T00:00:00").toLocaleDateString(
-            "en-IN",
-            {
-                day: "numeric",
-                month: "short",
-                year: "numeric"
-            }
+        return (
+            <Login
+                onLogin={handleLogin}
+                onSwitch={function() {
+                    setAuthPage("register");
+                }}
+            />
         );
     }
 
@@ -482,7 +604,23 @@ function App() {
                         <h3>Dashboard</h3>
                     </div>
 
-                    <div className="topbar-avatar">U</div>
+                    <div className="topbar-user">
+                        <span className="topbar-user-name">
+                            {currentUser ? currentUser.name : "User"}
+                        </span>
+                        <div className="topbar-avatar">
+                            {currentUser && currentUser.name
+                                ? currentUser.name.charAt(0).toUpperCase()
+                                : "U"}
+                        </div>
+                        <button
+                            type="button"
+                            className="auth-logout"
+                            onClick={handleLogout}
+                        >
+                            Logout
+                        </button>
+                    </div>
                 </header>
 
                 <section className="welcome-section">
@@ -541,6 +679,10 @@ function App() {
                         <button
                             className="create-button"
                             onClick={function() {
+                                setProjectName("");
+                                setProjectDescription("");
+                                setProjectColor("lilac");
+                                setEditingProjectId(null);
                                 setShowProjectModal(true);
                             }}
                         >
@@ -567,15 +709,29 @@ function App() {
                                         tasks={projectTotal}
                                     />
 
-                                    <button
-                                        className="remove-project-button"
-                                        disabled={saving}
-                                        onClick={function() {
-                                            handleDeleteProject(project.id);
-                                        }}
-                                    >
-                                        Delete project
-                                    </button>
+                                    <div className="project-card-actions">
+                                        <button
+                                            type="button"
+                                            className="edit-project-button"
+                                            disabled={saving}
+                                            onClick={function() {
+                                                handleEditProject(project);
+                                            }}
+                                        >
+                                            Edit project
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            className="remove-project-button"
+                                            disabled={saving}
+                                            onClick={function() {
+                                                handleDeleteProject(project.id);
+                                            }}
+                                        >
+                                            Delete project
+                                        </button>
+                                    </div>
                                 </div>
                             );
                         })}
@@ -901,21 +1057,19 @@ function App() {
                         <div className="modal-heading">
                             <div>
                                 <p className="section-label">WORKSPACE</p>
-                                <h2>Create a project</h2>
+                                <h2>{editingProjectId !== null ? "Edit project" : "Create a project"}</h2>
                             </div>
 
                             <button
                                 className="modal-close"
                                 type="button"
-                                onClick={function() {
-                                    setShowProjectModal(false);
-                                }}
+                                onClick={resetProjectForm}
                             >
                                 ×
                             </button>
                         </div>
 
-                        <form onSubmit={handleCreateProject}>
+                        <form onSubmit={handleProjectSubmit}>
                             <label htmlFor="projectName">Project name</label>
 
                             <input
@@ -957,9 +1111,7 @@ function App() {
                                 <button
                                     type="button"
                                     className="cancel-button"
-                                    onClick={function() {
-                                        setShowProjectModal(false);
-                                    }}
+                                    onClick={resetProjectForm}
                                 >
                                     Cancel
                                 </button>
@@ -969,7 +1121,11 @@ function App() {
                                     className="create-button"
                                     disabled={saving}
                                 >
-                                    {saving ? "Creating..." : "Create Project"}
+                                    {saving
+                                        ? "Saving..."
+                                        : editingProjectId !== null
+                                            ? "Save Changes"
+                                            : "Create Project"}
                                 </button>
                             </div>
                         </form>

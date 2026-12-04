@@ -1,18 +1,16 @@
 const Task = require("../models/Task");
+const Project = require("../models/Project");
 const mongoose = require("mongoose");
 
-const getAllTasks = async function(req, res) {
+const getTasks = async function(req, res) {
     try {
-        const tasks = await Task.find().sort({ createdAt: -1 });
+        const tasks = await Task.find({
+            userId: req.user._id
+        }).sort({ createdAt: -1 });
 
-        res.status(200).json({
-            success: true,
-            count: tasks.length,
-            tasks: tasks
-        });
+        res.status(200).json(tasks);
     } catch (error) {
         res.status(500).json({
-            success: false,
             message: error.message
         });
     }
@@ -20,29 +18,28 @@ const getAllTasks = async function(req, res) {
 
 const getTaskById = async function(req, res) {
     try {
-        if (!mongoose.isValidObjectId(req.params.id)) {
+        const { id } = req.params;
+
+        if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
-                success: false,
                 message: "Invalid task ID"
             });
         }
 
-        const task = await Task.findById(req.params.id);
+        const task = await Task.findOne({
+            _id: id,
+            userId: req.user._id
+        });
 
         if (!task) {
             return res.status(404).json({
-                success: false,
                 message: "Task not found"
             });
         }
 
-        res.status(200).json({
-            success: true,
-            task: task
-        });
+        res.status(200).json(task);
     } catch (error) {
         res.status(500).json({
-            success: false,
             message: error.message
         });
     }
@@ -50,24 +47,49 @@ const getTaskById = async function(req, res) {
 
 const createTask = async function(req, res) {
     try {
-        const { name, category, priority, dueDate, projectId } = req.body;
+        const {
+            name,
+            category,
+            priority,
+            dueDate,
+            projectId
+        } = req.body;
+
+        if (!name || !category || !priority || !dueDate || !projectId) {
+            return res.status(400).json({
+                message: "Please provide all required task details"
+            });
+        }
+
+        if (!mongoose.isValidObjectId(projectId)) {
+            return res.status(400).json({
+                message: "Invalid project ID"
+            });
+        }
+
+        const project = await Project.findOne({
+            _id: projectId,
+            userId: req.user._id
+        });
+
+        if (!project) {
+            return res.status(404).json({
+                message: "Project not found or access denied"
+            });
+        }
 
         const task = await Task.create({
             name,
             category,
             priority,
             dueDate,
-            projectId
+            projectId,
+            userId: req.user._id
         });
 
-        res.status(201).json({
-            success: true,
-            message: "Task created successfully",
-            task: task
-        });
+        res.status(201).json(task);
     } catch (error) {
-        res.status(400).json({
-            success: false,
+        res.status(500).json({
             message: error.message
         });
     }
@@ -75,46 +97,72 @@ const createTask = async function(req, res) {
 
 const updateTask = async function(req, res) {
     try {
-        if (!mongoose.isValidObjectId(req.params.id)) {
+        const { id } = req.params;
+
+        const {
+            name,
+            category,
+            priority,
+            dueDate,
+            projectId,
+            completed
+        } = req.body;
+
+        if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
-                success: false,
                 message: "Invalid task ID"
             });
         }
 
-        const { name, category, priority, dueDate, projectId, completed } = req.body;
+        if (!name || !category || !priority || !dueDate || !projectId) {
+            return res.status(400).json({
+                message: "Please provide all required task details"
+            });
+        }
 
-        const task = await Task.findByIdAndUpdate(
-            req.params.id,
-            {
-                name,
-                category,
-                priority,
-                dueDate,
-                projectId,
-                completed
-            },
-            {
-                new: true,
-                runValidators: true
-            }
-        );
+        if (!mongoose.isValidObjectId(projectId)) {
+            return res.status(400).json({
+                message: "Invalid project ID"
+            });
+        }
+
+        const task = await Task.findOne({
+            _id: id,
+            userId: req.user._id
+        });
 
         if (!task) {
             return res.status(404).json({
-                success: false,
                 message: "Task not found"
             });
         }
 
-        res.status(200).json({
-            success: true,
-            message: "Task updated successfully",
-            task: task
+        const project = await Project.findOne({
+            _id: projectId,
+            userId: req.user._id
         });
+
+        if (!project) {
+            return res.status(404).json({
+                message: "Project not found or access denied"
+            });
+        }
+
+        task.name = name;
+        task.category = category;
+        task.priority = priority;
+        task.dueDate = dueDate;
+        task.projectId = projectId;
+
+        if (typeof completed === "boolean") {
+            task.completed = completed;
+        }
+
+        await task.save();
+
+        res.status(200).json(task);
     } catch (error) {
-        res.status(400).json({
-            success: false,
+        res.status(500).json({
             message: error.message
         });
     }
@@ -122,37 +170,37 @@ const updateTask = async function(req, res) {
 
 const deleteTask = async function(req, res) {
     try {
-        if (!mongoose.isValidObjectId(req.params.id)) {
+        const { id } = req.params;
+
+        if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
-                success: false,
                 message: "Invalid task ID"
             });
         }
 
-        const task = await Task.findByIdAndDelete(req.params.id);
+        const task = await Task.findOneAndDelete({
+            _id: id,
+            userId: req.user._id
+        });
 
         if (!task) {
             return res.status(404).json({
-                success: false,
                 message: "Task not found"
             });
         }
 
         res.status(200).json({
-            success: true,
-            message: "Task deleted successfully",
-            task: task
+            message: "Task deleted successfully"
         });
     } catch (error) {
         res.status(500).json({
-            success: false,
             message: error.message
         });
     }
 };
 
 module.exports = {
-    getAllTasks,
+    getTasks,
     getTaskById,
     createTask,
     updateTask,

@@ -5,6 +5,7 @@ const cors = require("cors");
 const connectDB = require("./src/config/db");
 const taskRoutes = require("./src/routes/taskRoutes");
 const projectRoutes = require("./src/routes/projectRoutes");
+const authRoutes = require("./src/routes/authRoutes");
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.get("/api/health", function(req, res) {
 
 app.use("/api/tasks", taskRoutes);
 app.use("/api/projects", projectRoutes);
+app.use("/api/auth", authRoutes);
 
 const startServer = async function() {
     await connectDB();

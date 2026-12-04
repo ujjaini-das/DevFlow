@@ -1,12 +1,15 @@
 const API_URL = "http://localhost:5000/api";
 
 async function request(endpoint, options = {}) {
+    const token = localStorage.getItem("token");
+
     const response = await fetch(`${API_URL}${endpoint}`, {
+        ...options,
         headers: {
             "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
             ...options.headers
-        },
-        ...options
+        }
     });
 
     const data = await response.json();
@@ -17,6 +20,18 @@ async function request(endpoint, options = {}) {
 
     return data;
 }
+
+export const registerUser = (userData) =>
+    request("/auth/register", {
+        method: "POST",
+        body: JSON.stringify(userData)
+    });
+
+export const loginUser = (userData) =>
+    request("/auth/login", {
+        method: "POST",
+        body: JSON.stringify(userData)
+    });
 
 export const getProjects = () => request("/projects");
 

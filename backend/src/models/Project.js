@@ -16,6 +16,11 @@ const projectSchema = new mongoose.Schema(
             type: String,
             required: true,
             default: "#8B5CF6"
+        },
+        userId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            required: true
         }
     },
     {
